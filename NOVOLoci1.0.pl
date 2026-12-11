@@ -729,7 +729,7 @@ else
 
 print "\n\n-----------------------------------------------";
 print "\nNOVOLoci\n";
-print "Version 0.9\n";
+print "Version 1.0\n";
 print "Author: Nicolas Dierckxsens, (c) 2022-2026\n";
 print "-----------------------------------------------\n\n";
 
@@ -766,7 +766,7 @@ print "Min read length PB    = ".$minimum_read_length_PB."\n\n";
 
 print OUTPUT4 "\n\n-----------------------------------------------";
 print OUTPUT4 "\nNOVOLoci\n";
-print OUTPUT4 "Version 0.9\n";
+print OUTPUT4 "Version 1.0\n";
 print OUTPUT4 "Author: Nicolas Dierckxsens, (c) 2022-2026\n";
 print OUTPUT4 "-----------------------------------------------\n\n";
 
