@@ -28425,6 +28425,13 @@ LOWER_DD:
 							print OUTPUT_FINAL $value_ref2b."\n";
 						}
 					}
+					#The raw assembly stays open for the whole run: write each finished contig to disk at once,
+					#so that a copy made during the run, or a run that is killed, has every contig in full
+					OUTPUT_FINAL->flush;
+					if ($assembly_length_max eq "WG")
+					{
+						OUTPUT20->flush;
+					}
 					
 					close OUTPUT7;
 				}
