@@ -635,6 +635,11 @@ while (my $line = <CONFIG>)
 
 close CONFIG;
 
+#Stop on request: a USR2 signal sent to this process (kill -USR2 <process ID>) stops the start of new seeds,
+#and the contigs assembled so far are merged; a second USR2 also drops the seed in progress (whole-genome mode)
+my $stop_requests = 0;
+$SIG{USR2} = sub { $stop_requests++; };
+
 if ($variance_detection eq "no")
 {
     $variance_detection = "";
@@ -798,6 +803,11 @@ print OUTPUT4 "PacBio reads          = ".$PB_reads."\n";
 print OUTPUT4 "Local DB and PB reads = ".$input_reads_DB_folder_PB."\n";
 print OUTPUT4 "Sequencing depth PB   = ".$sequencing_depth_PB."\n";
 print OUTPUT4 "Min read length PB    = ".$minimum_read_length_PB."\n\n";
+if ($assembly_length_max eq "WG")
+{
+	print "Process ID: ".$$." (kill -USR2 ".$$." stops the start of new seeds and merges the contigs assembled so far;\na second USR2 also drops the seed in progress)\n\n";
+	print OUTPUT4 "Process ID: ".$$." (kill -USR2 ".$$." stops the start of new seeds and merges the contigs assembled so far;\na second USR2 also drops the seed in progress)\n\n";
+}
 
 
 #Warning messages-----------------------------------------------------------------------------------------------------------------------------
@@ -2973,6 +2983,28 @@ sub syscmd {
     }
 }
 
+# Stop on request (USR2): flush the raw assembly and report. If contigs were assembled, the caller goes on
+# to the merge; if none, NOVOLoci ends here, as there is nothing to merge.
+sub stop_requested {
+    my ($what) = @_;
+    if (defined(fileno(OUTPUT_FINAL)))
+    {
+        OUTPUT_FINAL->flush;
+    }
+    if (-s $final_assembly_file)
+    {
+        print "\n\nStop requested (USR2): ".$what.", the contigs assembled so far are merged\n";
+        print OUTPUT4 "\n\nStop requested (USR2): ".$what.", the contigs assembled so far are merged\n";
+        return;
+    }
+    print "\n\nStop requested (USR2) before any contig was finished: nothing to merge\n";
+    print OUTPUT4 "\n\nStop requested (USR2) before any contig was finished: nothing to merge\n";
+    close OUTPUT4;
+    $chnl->end;
+    MCE::Child->waitall;
+    exit 1;
+}
+
 # Split-lineage helpers (targeted/non-WG mode): contigs are named by appending a
 # split tag to their parent. The FIRST haplotype split of X gives X_HAP1 / X_HAP2;
 # every later split appends a globally-numbered cN tag to BOTH children
@@ -3383,6 +3415,12 @@ my %ret_data2_WG;
 undef %ret_data2_WG;
 
 NEXT_SEED:
+
+if ($stop_requests > 0 && $assembly_length_max eq "WG")
+{
+	stop_requested("no new seed is started");
+	goto END_LAST;
+}
 
 my $found_next_WG = "";
 my $found_next_WG_count = '0';
@@ -3898,6 +3936,12 @@ while ($y < $iterations)
 {
     $e++;
 SEED:
+    if ($stop_requests > 1 && $assembly_length_max eq "WG")
+    {
+        stop_requested("the seed in progress is dropped");
+        $last_seed = "yes";
+        goto END1;
+    }
     my $shortest_seed = "no";
     my $seed_id = "";
 	my $count_seed_tmp = keys %seed;
