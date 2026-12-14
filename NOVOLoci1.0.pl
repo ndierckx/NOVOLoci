@@ -54,6 +54,7 @@ my $overlap = "12";
 my $find_haps_in_seed = "";
 my $keep_read_ids = "";
 my $config = "";
+my $merge_only = "";
 my $project = "";
 my $batch_file = "";
 my $assembly_length_max = "";
@@ -319,6 +320,7 @@ undef %track_tandem_pos;
 
 GetOptions (
             "c=s" => \$config,
+            "merge-only=s" => \$merge_only,
             ) or die "Incorrect usage!\n";
 
 open(CONFIG, $config) or die "Error:Can't open the configuration file, please check the manual!\n\nUsage: perl NOVOLoci0.9.pl -c config.txt\n";
@@ -1335,6 +1337,23 @@ sub
   #print qq|No message received from child process $data_structure_reference!\n|;
 #}
 });
+
+#Merge only: skip the read databases and the assembly, and merge the contigs of an existing raw assembly----------------
+if ($merge_only ne "")
+{
+	unless (-s $merge_only)
+	{
+		die "\nThe assembly given with --merge-only is missing or empty: ".$merge_only."\n";
+	}
+	if ($assembly_length_max ne "WG")
+	{
+		die "\n--merge-only needs 'Assembly length = WG' in the config file\n";
+	}
+	$final_assembly_file = $merge_only;
+	print "\nMerge only: the reads are not used, the contigs of ".$merge_only." are merged\n";
+	print OUTPUT4 "\nMerge only: the reads are not used, the contigs of ".$merge_only." are merged\n";
+	goto MERGE_ONLY;
+}
 
 my $long_id_NP = '0';
 
@@ -2940,6 +2959,7 @@ if ($average_length_filtered_PB < 2000 && ($minimum_read_length_PB eq "" || $min
 	}
 }
 #spin up worker early before creating big hash---------
+MERGE_ONLY:
 
 my $chnl;
 $chnl = MCE::Channel->new( impl => 'Simple' );
@@ -2953,6 +2973,12 @@ mce_child
         $chnl->send2($?, $!);
     }
 };
+
+#Merge only: the merge below runs its BLAST searches through this worker
+if ($merge_only ne "")
+{
+	goto END_LAST;
+}
 
 sub syscmd {
     my $cmd = shift;
@@ -30693,7 +30719,7 @@ print OUTPUT4 "...OK\n";
 close OUTPUT4;
 
 sleep(4);
-if ($NP_reads ne "" || $PB_reads ne "" || $input_reads_DB_folder_NP ne "" || $input_reads_DB_folder_PB ne "")
+if ($NP_reads ne "" || $PB_reads ne "" || $input_reads_DB_folder_NP ne "" || $input_reads_DB_folder_PB ne "" || $merge_only ne "")
 {
 	$chnl->end;
     MCE::Child->waitall;
